@@ -214,6 +214,7 @@ STORY_HEADING = re.compile(r"^###\s+User Story\s+(\d+)\b")
 SCENARIOS_MARKER = re.compile(r"^\*\*Acceptance Scenarios\*\*")
 NUMBERED_ITEM = re.compile(r"^\d+\.\s")
 DEFINED_ID = re.compile(r"\*\*((?:FR|SC)-\d+)\*\*")
+DEFINITION_LINE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+\*\*((?:FR|SC)-\d+)\*\*")
 
 
 class Item:
@@ -336,6 +337,7 @@ def parse_spec(text):
     scenario_ids = []
     scenario_text = {}
     lines_of = {}
+    defined = set()
     current = None
     story = None
     in_scenarios = False
@@ -344,6 +346,10 @@ def parse_spec(text):
         for ident in DEFINED_ID.findall(line):
             lines_of.setdefault(ident, number)
             (fr_ids if ident.startswith("FR-") else sc_ids).append(ident)
+        definition = DEFINITION_LINE.match(line)
+        if definition and definition.group(1) not in defined:
+            defined.add(definition.group(1))
+            lines_of[definition.group(1)] = number
         heading = STORY_HEADING.match(line)
         if heading:
             story = heading.group(1)
@@ -3338,40 +3344,82 @@ VERDICTS_HEADER = ["Item", "Verdict", "Evidence", "Not asserted or reason"]
 ALIGNMENT_VERDICTS = ("Missing", "Weakened", "Not testable", "Covered")  # worst first
 REVIEWERS = ("independent agent", "inline, not independent")
 REVIEWER_LINE = re.compile(r"^\*\*Reviewer\*\*:\s*(.*?)\s*$", re.MULTILINE)
-EDGE_HEADING = re.compile(r"^#{2,4}\s+Edge Cases\b")
+EDGE_HEADING = re.compile(r"^(#{2,4})\s+Edge Cases\b")
+HEADING_LEVEL = re.compile(r"^(#+)\s")
 LIST_ITEM = re.compile(r"^(?:[-*+]|\d+\.)\s+")
 EDGE_LABEL = re.compile(r"^\*{0,2}(EC-\w+)")
-CITATION = re.compile(r"([^\s,;`|()\[\]]+):(\d+)(?:-(\d+))?")
-HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+QUOTED_CITATION = re.compile(r"`([^`:,;]+):(\d+)(?:-(\d+))?`|`([^`:,;]+)`:(\d+)(?:-(\d+))?")
+CITATION = re.compile(r"([^\s,;`|]+):(\d+)(?:-(\d+))?")
+# Fenced blocks and code spans are matched too, so that a comment opener inside one is not read
+# as a comment. Whichever starts first wins.
+HIDDEN_OR_CODE = re.compile(
+    r"(?P<fence>^[ \t]*(?P<mark>```+|~~~+).*?(?:^[ \t]*(?P=mark)[ \t]*$|\Z))"
+    r"|(?P<span>(?P<ticks>`+)(?:(?!\n[ \t]*\n).)+?(?P=ticks))"
+    r"|(?P<comment><!--.*?-->)",
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def visible_text(text):
+    """The text with comments and fenced blocks blanked, its line numbers unchanged."""
+
+    def blank(found):
+        return found.group() if found.group("span") else "\n" * found.group().count("\n")
+
+    return HIDDEN_OR_CODE.sub(blank, text)
+
+
+def edge_case_blocks(text):
+    """The top-level list items and paragraphs under Edge Cases, in order.
+
+    Each is ``[line number, first line, last line, is a list item]``. Nested items and
+    continuation lines belong to the block above them. A deeper heading stays in the section.
+    """
+    blocks = []
+    level = 0  # of the Edge Cases heading, while inside its section
+    content = None  # column where the current list item's text starts
+    previous_blank = True
+    for number, line in enumerate(visible_text(text).splitlines(), 1):
+        heading = HEADING_LEVEL.match(line)
+        if heading:
+            opening = EDGE_HEADING.match(line)
+            if opening:
+                level = len(opening.group(1))
+            elif len(heading.group(1)) <= level:
+                level = 0
+            content, previous_blank = None, True
+            continue
+        if not level:
+            continue
+        stripped = line.strip()
+        if not stripped:
+            previous_blank = True
+            continue
+        indent = len(line) - len(line.lstrip())
+        marker = LIST_ITEM.match(line.lstrip())
+        nested = content is not None and indent >= content
+        if marker and indent <= 3 and not nested:
+            blocks.append([number, line.lstrip()[marker.end() :].strip(), stripped, True])
+            content = indent + marker.end()
+        elif not marker and previous_blank and not nested:
+            blocks.append([number, stripped, stripped, False])
+            content = None
+        elif blocks:
+            blocks[-1][2] = stripped
+        previous_blank = False
+    return blocks
 
 
 def edge_cases(text):
-    """``(line number, text)`` of each edge case: a list item, or a paragraph where there is no list."""
-    # Comments are blanked and not removed, so that line numbers stay those of the file.
-    visible = HTML_COMMENT.sub(lambda found: "\n" * found.group().count("\n"), text)
+    """``(line number, text)`` of each edge case: every block but a lead-in to a list."""
+    blocks = edge_case_blocks(text)
     items = []
-    paragraphs = []
-    inside = fenced = False
-    previous_blank = True
-    for number, line in enumerate(visible.splitlines(), 1):
-        if FENCE.match(line):
-            fenced = not fenced
+    for position, (number, first, last, listed) in enumerate(blocks):
+        before_list = position + 1 < len(blocks) and blocks[position + 1][3]
+        if not listed and before_list and last.endswith(":") and not EDGE_LABEL.match(first):
             continue
-        if fenced:
-            continue
-        if line.startswith("#"):
-            inside = bool(EDGE_HEADING.match(line))
-            previous_blank = True
-            continue
-        if not inside:
-            continue
-        marker = LIST_ITEM.match(line)
-        if marker:
-            items.append((number, line[marker.end() :].strip()))
-        elif line.strip() and previous_blank:
-            paragraphs.append((number, line.strip()))
-        previous_blank = not line.strip()
-    return items or paragraphs
+        items.append((number, first))
+    return items
 
 
 def reviewed_items(spec):
@@ -3392,22 +3440,39 @@ def reviewed_items(spec):
     return items + [defined(ident) for ident in spec.sc_ids]
 
 
-def citation_problem(cell, root, feature_dir):
-    """Why a row's Evidence cell does not point at real lines, or None."""
-    citations = list(CITATION.finditer(cell))
-    if not citations:
-        return "cites no file and line"
-    for found in citations:
-        path, first, last = found.group(1), int(found.group(2)), int(found.group(3) or found.group(2))
-        for base in (root, feature_dir):
-            target = os.path.join(base, path)
+def citations_in(cell):
+    """``(as written, path, first line, last line)`` of each citation. A path with spaces is backticked."""
+
+    def found(match, path, first, last):
+        return match.group().strip("`"), path, int(first), int(last or first)
+
+    quoted = [
+        found(m, m.group(1) or m.group(4), m.group(2) or m.group(5), m.group(3) or m.group(6))
+        for m in QUOTED_CITATION.finditer(cell)
+    ]
+    return quoted + [found(m, *m.groups()) for m in CITATION.finditer(QUOTED_CITATION.sub(" ", cell))]
+
+
+def resolves(path, first, last, bases):
+    # An opening bracket may belong to the prose around the citation or to the path itself.
+    for candidate in (path, path.lstrip("([")):
+        for base in bases:
+            target = os.path.join(base, candidate)
             if os.path.isfile(target):
                 with open(target, "rb") as handle:
-                    length = len(handle.read().splitlines())
-                if 1 <= first <= last <= length:
-                    break
-        else:
-            return f"cites {found.group()}, which does not exist"
+                    if 1 <= first <= last <= len(handle.read().splitlines()):
+                        return True
+    return False
+
+
+def citation_problem(cell, root, feature_dir):
+    """Why a row's Evidence cell does not point at real lines, or None."""
+    citations = citations_in(cell)
+    if not citations:
+        return "cites no file and line"
+    for written, path, first, last in citations:
+        if not resolves(path, first, last, (root, feature_dir)):
+            return f"cites {written}, which does not exist"
     return None
 
 

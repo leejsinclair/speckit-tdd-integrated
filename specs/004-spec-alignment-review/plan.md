@@ -87,3 +87,5 @@ Re-read against what was built on 2027-01-01.
   tests included.
 - **Not done.** The `after_specify` comprehension checkpoint was not run: it is a quiz for
   the developer and this work ran without one. `ruff format` was applied to the script only.
+- **Pull request review.** Seven findings fixed with failing tests first: six in this
+  feature and the run count in `docs/evaluation.md`, which predates it.

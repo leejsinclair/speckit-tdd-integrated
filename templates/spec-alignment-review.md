@@ -43,8 +43,13 @@ only those the evidence names.
 |---------|---------|
 | Covered | A test asserts every required outcome |
 | Weakened | A test asserts only part of them, asserts something looser, or mocks the behaviour under test |
-| Missing | No test checks it |
+| Missing | No test runs the item's case |
 | Not testable | A manual check, a deferral, an exemption or no test tooling, with the reason |
+
+A test that runs the item's case and asserts something looser, such as only the exit status
+where output is required, is Weakened and not Missing, even when it asserts none of the
+required outcomes. It is Missing when no test gives the item's input or brings about its
+condition.
 
 Judge what a test asserts. That the code behaves correctly, that a test passed, or that a
 test's name promises an outcome is not an assertion of it. An exit status shows nothing
@@ -90,7 +95,8 @@ Two or three sentences: how many items hold each verdict, and the most serious g
 - One row for every item of `alignment --list`, with its id as listed, and no other row.
 - Rows are worst first: Missing, Weakened, Not testable, Covered.
 - Evidence is one or more `path:line` or `path:first-last`, with the path from the
-  repository root. Cite the test that you judged. For Missing and Not testable, where there
+  repository root. Put a path that holds spaces in backticks, with its line, as in
+  `` `my tests/test_example.py:12` ``. Cite the test that you judged. For Missing and Not testable, where there
   is no test, cite the line that requires or excuses it.
 - The last column says what is not asserted, or why the item is not testable. It is empty
   only for Covered. Write a vertical bar inside it as `\|`.

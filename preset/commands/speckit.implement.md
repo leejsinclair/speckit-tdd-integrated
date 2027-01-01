@@ -263,6 +263,9 @@ Follow "When verification is not possible" in the process rules. In this stage:
 When `gate --all` has passed and every task in `tasks.md` is marked `[X]`, have the feature
 reviewed before you report. Follow "Spec alignment review" in the process rules.
 
+Remove any earlier `tests/spec-alignment.md` from the feature directory first, so that an
+old report can never be read as this run's.
+
 1. **Start a fresh agent** and give it two things and nothing about the build: the feature
    directory, and the instruction to follow
    `.specify/extensions/integrated-tdd/templates/spec-alignment-review.md`. Do not
@@ -312,8 +315,9 @@ In the Completion Report, in addition to what the core command asks for:
 - **Spec alignment.** Show the `## Summary` and `## Verdicts` sections of
   `tests/spec-alignment.md` as written, the table worst first, and point to the file for the
   added behaviour and drift. Say when the reviewer was not independent. When `alignment`
-  fails, say the review is incomplete and quote its findings. When a task is incomplete, say
-  the review was not run, and that any earlier report is out of date. Ask the developer
+  fails, say the review is incomplete and quote its findings. When the review was
+  not run for any reason, such as an incomplete task or a failing `gate --all`, say it was
+  not run and why, and show no earlier report: any in the feature directory is out of date. Ask the developer
   before fixing anything the review reports.
 
 Do not describe the stage as complete while `gate --all` exits non-zero or while an

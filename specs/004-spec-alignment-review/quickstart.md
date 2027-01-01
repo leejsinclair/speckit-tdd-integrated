@@ -39,3 +39,11 @@ installed from `git archive` of the working branch into a new project.
   stayed in the feature directory.
 - **Not exercised**: any agent other than Claude Code; a feature with Not testable items;
   the retry after a failing `alignment`.
+
+After the review of pull request 3, same date and tools:
+
+- **Earlier report**: `/speckit-implement` with an old report in place removed it and wrote a
+  new one, which passed `alignment`. That run judged US1-AS1 Missing, against SC-001 of this
+  feature, because the instructions did not tell Missing from Weakened.
+- **After the clarification**: three runs of the reviewer alone, started directly with the
+  instructions: US1-AS1 and US1-AS3 Weakened, US1-AS2 Missing and `--help` added, each time.

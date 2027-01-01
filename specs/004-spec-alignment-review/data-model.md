@@ -8,8 +8,9 @@
 | line | line of `spec.md` the item starts on |
 | text | the item's first line |
 
-An edge case is a top-level list item under a heading `Edge Cases`; a section with no list
-has one per paragraph. HTML comments and fenced blocks are skipped.
+An edge case is a top-level list item or a paragraph under a heading `Edge Cases`, up to the
+next heading of that level or higher. A paragraph ending in a colon that leads into a list is
+not one. HTML comments and fenced blocks are skipped.
 
 ## Alignment report (`tests/spec-alignment.md`)
 

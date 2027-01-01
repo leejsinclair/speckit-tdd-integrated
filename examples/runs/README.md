@@ -77,7 +77,8 @@ reason, `classify` as `environment`, `defer` for `VO-002` and `VO-003`, `approve
 **`spec-alignment/`** was made with both packages installed in a scratch project: the check
 script recorded a baseline, a failing run, a passing run and a checkpoint, and
 `/speckit-implement` was then run with Claude Code (Sonnet) for the one task left. The
-report in `tests/` is what the reviewing agent wrote. Its paths are from the example's own
+report in `tests/` is what the reviewing agent wrote. It was written before the instructions
+told Missing and Weakened apart: later runs judge SC-001 as Weakened. Its paths are from the example's own
 directory, so run the checks from there:
 
 ```bash
