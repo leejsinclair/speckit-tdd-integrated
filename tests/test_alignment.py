@@ -266,5 +266,31 @@ class CheckTest(AlignmentCase):
         self.assertEqual(self.align(root).code, 2)
 
 
+class GateCommentTest(RepoCase):
+    """The gates read spec.md with HTML comments removed (PR 3)."""
+
+    def plan(self, old, new):
+        root = self.repo("valid-minimal")
+        path = os.path.join(root, FEATURE_REL, "spec.md")
+        with open(path) as handle:
+            text = handle.read()
+        self.assertIn(old, text)
+        write(root, [FEATURE_REL, "spec.md"], text.replace(old, new, 1))
+        return self.check(["plan", "--feature-dir", FEATURE_REL], root)
+
+    def test_a_comment_between_scenarios_hides_none_of_them(self):
+        result = self.plan("2. **Given** a cart", "<!-- a note -->\n2. **Given** a cart")
+        self.assertEqual(result.code, 0, result.out)
+
+    def test_a_scenario_after_a_comment_needs_coverage(self):
+        third = "\n<!--\nOver two lines.\n-->\n3. **Given** a third, **When** run, **Then** done.\n\n---"
+        result = self.plan("\n\n---", third)
+        self.assertIn("C1 US1-AS3: no obligation and no exemption", result.out)
+
+    def test_a_commented_out_requirement_is_not_one(self):
+        result = self.plan("## Success Criteria", "<!-- - **FR-009**: Dropped. -->\n\n## Success Criteria")
+        self.assertEqual(result.code, 0, result.out)
+
+
 if __name__ == "__main__":
     unittest.main()
