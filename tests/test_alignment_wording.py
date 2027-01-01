@@ -69,6 +69,11 @@ class InstructionsTest(unittest.TestCase):
         for name in AGENT_NAMES:
             self.assertNotIn(name, text)
 
+    def test_running_the_case_and_asserting_something_looser_is_weakened(self):
+        text = flat(read_repo(INSTRUCTIONS))
+        self.assertIn("| Missing | No test runs the item's case |", text)
+        self.assertIn("is Weakened and not Missing, even when it asserts none of the required outcomes", text)
+
     def test_a_path_with_spaces_is_cited_in_backticks(self):
         self.assertIn("a path that holds spaces in backticks", flat(read_repo(INSTRUCTIONS)))
 
