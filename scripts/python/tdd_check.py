@@ -335,12 +335,14 @@ def parse_spec(text):
     sc_ids = []
     scenario_ids = []
     scenario_text = {}
+    lines_of = {}
     current = None
     story = None
     in_scenarios = False
     count = 0
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         for ident in DEFINED_ID.findall(line):
+            lines_of.setdefault(ident, number)
             (fr_ids if ident.startswith("FR-") else sc_ids).append(ident)
         heading = STORY_HEADING.match(line)
         if heading:
@@ -364,6 +366,7 @@ def parse_spec(text):
             count += 1
             current = f"US{story}-AS{count}"
             scenario_ids.append(current)
+            lines_of[current] = number
             scenario_text[current] = NUMBERED_ITEM.sub("", stripped)
         elif in_scenarios and stripped and not line.startswith((" ", "\t")):
             in_scenarios = False
@@ -371,7 +374,12 @@ def parse_spec(text):
         elif in_scenarios and stripped and current is not None:
             scenario_text[current] += "\n" + stripped
     return Item(
-        fr_ids=unique(fr_ids), sc_ids=unique(sc_ids), scenario_ids=scenario_ids, scenario_text=scenario_text, text=text
+        fr_ids=unique(fr_ids),
+        sc_ids=unique(sc_ids),
+        scenario_ids=scenario_ids,
+        scenario_text=scenario_text,
+        lines_of=lines_of,
+        text=text,
     )
 
 
@@ -3318,6 +3326,155 @@ def cmd_hook(args, root):
 
 
 # ---------------------------------------------------------------------------
+# Spec alignment report (rules A0 to A7)
+#
+# The review is a model's judgement. These rules establish only that every item
+# has a verdict and that each row is well formed. No gate reads the report.
+# ---------------------------------------------------------------------------
+
+ALIGNMENT_REL = TESTS_DIR + "/spec-alignment.md"
+VERDICTS_HEADING = "## Verdicts"
+VERDICTS_HEADER = ["Item", "Verdict", "Evidence", "Not asserted or reason"]
+ALIGNMENT_VERDICTS = ("Missing", "Weakened", "Not testable", "Covered")  # worst first
+REVIEWERS = ("independent agent", "inline, not independent")
+REVIEWER_LINE = re.compile(r"^\*\*Reviewer\*\*:\s*(.*?)\s*$", re.MULTILINE)
+EDGE_HEADING = re.compile(r"^#{2,4}\s+Edge Cases\b")
+LIST_ITEM = re.compile(r"^(?:[-*+]|\d+\.)\s+")
+EDGE_LABEL = re.compile(r"^\*{0,2}(EC-\w+)")
+CITATION = re.compile(r"([^\s,;`|()\[\]]+):(\d+)(?:-(\d+))?")
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def edge_cases(text):
+    """``(line number, text)`` of each edge case: a list item, or a paragraph where there is no list."""
+    # Comments are blanked and not removed, so that line numbers stay those of the file.
+    visible = HTML_COMMENT.sub(lambda found: "\n" * found.group().count("\n"), text)
+    items = []
+    paragraphs = []
+    inside = fenced = False
+    previous_blank = True
+    for number, line in enumerate(visible.splitlines(), 1):
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.startswith("#"):
+            inside = bool(EDGE_HEADING.match(line))
+            previous_blank = True
+            continue
+        if not inside:
+            continue
+        marker = LIST_ITEM.match(line)
+        if marker:
+            items.append((number, line[marker.end() :].strip()))
+        elif line.strip() and previous_blank:
+            paragraphs.append((number, line.strip()))
+        previous_blank = not line.strip()
+    return items or paragraphs
+
+
+def reviewed_items(spec):
+    """Everything in spec.md that needs a verdict: scenarios, edge cases, success criteria."""
+    lines = spec.text.splitlines()
+
+    def defined(ident):
+        number = spec.lines_of[ident]
+        return Item(id=ident, line=number, text=LIST_ITEM.sub("", lines[number - 1].strip()))
+
+    items = [defined(ident) for ident in spec.scenario_ids]
+    labels = set()
+    for position, (number, text) in enumerate(edge_cases(spec.text), 1):
+        label = EDGE_LABEL.match(text)
+        ident = label.group(1) if label and label.group(1) not in labels else f"EDGE-{position}"
+        labels.add(ident)
+        items.append(Item(id=ident, line=number, text=text))
+    return items + [defined(ident) for ident in spec.sc_ids]
+
+
+def citation_problem(cell, root, feature_dir):
+    """Why a row's Evidence cell does not point at real lines, or None."""
+    citations = list(CITATION.finditer(cell))
+    if not citations:
+        return "cites no file and line"
+    for found in citations:
+        path, first, last = found.group(1), int(found.group(2)), int(found.group(3) or found.group(2))
+        for base in (root, feature_dir):
+            target = os.path.join(base, path)
+            if os.path.isfile(target):
+                with open(target, "rb") as handle:
+                    length = len(handle.read().splitlines())
+                if 1 <= first <= last <= length:
+                    break
+        else:
+            return f"cites {found.group()}, which does not exist"
+    return None
+
+
+def check_alignment(items, text, root, feature_dir):
+    """Findings for the report, and the number of rows holding each verdict."""
+    counts = dict.fromkeys(ALIGNMENT_VERDICTS, 0)
+    if not items:
+        return [Finding("A0", SPEC_FILE, "no acceptance scenario, edge case or success criterion found")], counts
+    if text is None:
+        return [Finding("A0", ALIGNMENT_REL, "no report")], counts
+    findings = []
+    rows = read_table(text, VERDICTS_HEADING, VERDICTS_HEADER, "A0", ALIGNMENT_REL, findings)
+    if findings and not rows:
+        return findings, counts
+    known = {item.id for item in items}
+    judged = []
+    worst = 0
+    for row in rows:
+        ident, verdict_name = row["Item"], row["Verdict"]
+        if ident not in known:
+            findings.append(Finding("A2", ident, f"is not an item of {SPEC_FILE}"))
+            continue
+        judged.append(ident)
+        if verdict_name not in ALIGNMENT_VERDICTS:
+            allowed = ", ".join(ALIGNMENT_VERDICTS)
+            findings.append(Finding("A3", ident, f"verdict '{verdict_name}' is not one of {allowed}"))
+            continue
+        counts[verdict_name] += 1
+        rank = ALIGNMENT_VERDICTS.index(verdict_name)
+        if rank < worst:
+            before = ALIGNMENT_VERDICTS[worst]
+            findings.append(Finding("A6", ident, f"{verdict_name} is listed after {before}: rows are worst first"))
+        worst = max(worst, rank)
+        problem = citation_problem(row["Evidence"], root, feature_dir)
+        if problem:
+            findings.append(Finding("A4", ident, problem))
+        if verdict_name != "Covered" and not row["Not asserted or reason"].strip("-–— "):
+            findings.append(Finding("A5", ident, "says nothing about what is not asserted or why it is not testable"))
+    for item in items:
+        if judged.count(item.id) != 1:
+            reason = "no verdict" if item.id not in judged else "more than one verdict"
+            findings.append(Finding("A1", item.id, reason))
+    reviewer = REVIEWER_LINE.search(text)
+    if not reviewer or reviewer.group(1) not in REVIEWERS:
+        allowed = " or ".join(f"'{name}'" for name in REVIEWERS)
+        findings.append(Finding("A7", "Reviewer", f"must be {allowed}"))
+    return findings, counts
+
+
+def cmd_alignment(args, root, feature_dir):
+    items = reviewed_items(parse_spec(require_text(feature_dir, SPEC_FILE)))
+    if args.list:
+        lines = [f"Items: {len(items)}"] + [f"{item.id} {SPEC_FILE}:{item.line}: {item.text}" for item in items]
+        listing = [{"id": item.id, "line": item.line, "text": item.text} for item in items]
+        return EXIT_OK, [], lines, {"items": listing}
+    try:
+        text = read_text(os.path.join(feature_dir, TESTS_DIR, "spec-alignment.md"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise UsageError(f"cannot read {ALIGNMENT_REL}: {error}") from error
+    findings, counts = check_alignment(items, text, root, feature_dir)
+    code, lines = verdict("alignment", findings)
+    if code == EXIT_OK:
+        lines.append("Counts: " + ", ".join(f"{count} {name}" for name, count in counts.items()))
+    return code, findings, lines, {"counts": counts}
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -3347,6 +3504,8 @@ def build_parser():
         "--scenarios", action="store_true", help="print each scenario's quote beside the behaviour items that refine it"
     )
     subs.add_parser("compliance", parents=[common], help="apply rules C1 to C7 to a finished feature")
+    alignment = subs.add_parser("alignment", parents=[common], help="check the spec alignment report")
+    alignment.add_argument("--list", action="store_true", help="print the items that need a verdict")
 
     run = subs.add_parser("run", parents=[common], help="run a declared command and record the outcome")
     run.add_argument("--phase", required=True, choices=PHASES)
@@ -3421,6 +3580,7 @@ HANDLERS = {
     "gate": cmd_gate,
     "status": cmd_status,
     "compliance": cmd_compliance,
+    "alignment": cmd_alignment,
     "expectation": cmd_expectation,
     "approve": cmd_approve,
     "classify": cmd_classify,
