@@ -146,6 +146,18 @@ class LayoutTest(AlignmentCase):
         spec = "### Edge Cases\n\n- a `<!--` file\n- b\n\n```text\n<!--\n```\n\n- c\n\n<!-- - no -->\n- d -->\n"
         self.assertEqual(self.texts(spec), ["a `<!--` file", "b", "c", "d -->"])
 
+    def test_a_comment_between_scenarios_hides_none_of_them(self):
+        spec = SPEC.replace("2. **Given** a missing file", "<!-- a note -->\n2. **Given** a missing file")
+        idents = [ident.split()[0] for ident, _text in self.listed(spec)]
+        self.assertEqual(idents, ["US1-AS1", "US1-AS2", "EC-01", "EDGE-2", "SC-001"])
+
+    def test_a_fence_closes_only_on_its_own_mark(self):
+        spec = "### Edge Cases\n\n~~~\n```\n- example\n```\n~~~\n\n- a\n\n```\n- example\n````\n\n- b\n"
+        self.assertEqual(self.texts(spec), ["a", "b"])
+
+    def test_a_marker_with_a_parenthesis(self):
+        self.assertEqual(self.texts("### Edge Cases\n\n 1) a\n 2) b\n"), ["a", "b"])
+
     def test_a_criterion_is_listed_where_it_is_defined(self):
         spec = "## Clarifications\n\n- This changes **SC-001**.\n\n## Success Criteria\n\n- **SC-001**: Right.\n"
         self.assertEqual(self.listed(spec), [["SC-001 spec.md:7", "**SC-001**: Right."]])
