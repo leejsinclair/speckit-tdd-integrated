@@ -13,6 +13,7 @@ a Verification Plan, a behaviour checklist and a labelled task list.
 | `no-tooling/` | `spec.md`, `plan.md`, `tasks.md` and `tests/behaviour-checklist.md` of a cart total in a project with no way to run tests: the plan holds a single `None` commands row, every task is complete and there is no evidence document |
 | `deferred/` | A cart total with a declared command (`tests/fixtures/bin/fake_test.sh`): one obligation verified, one deferred on a recorded environment failure, one deferral approved by a person, and one manual check recorded as passed |
 | `sample-project/` | The project as it was before either run |
+| `spec-alignment/` | A whole small project, a word counter, whose tests check only exit statuses. Every gate passes. `tests/spec-alignment.md` is the report a fresh agent wrote: two items Weakened, two Missing, and `--help` added |
 
 ```bash
 python3 scripts/python/tdd_check.py compliance --feature-dir examples/runs/compliant
@@ -72,3 +73,16 @@ holding `tests/fixtures/bin/fake_test.sh`: `run` for the baseline, a failing and
 run of `VO-001` and a checkpoint, a `run` of `VO-002` whose failure was for a different
 reason, `classify` as `environment`, `defer` for `VO-002` and `VO-003`, `approve DF-02`, and
 `manual` for `MV-001`. Nothing in `tests/tdd-evidence.md` was written by hand.
+
+**`spec-alignment/`** was made with both packages installed in a scratch project: the check
+script recorded a baseline, a failing run, a passing run and a checkpoint, and
+`/speckit-implement` was then run with Claude Code (Sonnet) for the one task left. The
+report in `tests/` is what the reviewing agent wrote. It was written before the instructions
+told Missing and Weakened apart: later runs judge SC-001 as Weakened. Its paths are from the example's own
+directory, so run the checks from there:
+
+```bash
+cd examples/runs/spec-alignment
+python3 ../../../scripts/python/tdd_check.py gate --all
+python3 ../../../scripts/python/tdd_check.py alignment
+```

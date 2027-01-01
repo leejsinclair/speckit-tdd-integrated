@@ -29,7 +29,9 @@ text in its output.
 
 ## Install
 
-Install the extension first, then the preset, from the published `v0.3.0` release archive:
+Install the extension first, then the preset, from the published `v0.3.0` release archive.
+The [spec alignment review](#spec-alignment-review) is in 0.4.0, which is not yet released,
+so this archive does not hold it:
 
 ```bash
 specify extension add integrated-tdd --from https://github.com/leejsinclair/speckit-tdd-integrated/archive/refs/tags/v0.3.0.zip
@@ -66,7 +68,7 @@ extension's directory under `.specify/extensions/.backup/`.
 
 ## What changes in an existing Spec Kit project
 
-Installing changes eight things about how Spec Kit behaves. Each is deliberate.
+Installing changes nine things about how Spec Kit behaves. Each is deliberate.
 
 | Change | Why |
 |--------|-----|
@@ -79,6 +81,7 @@ Installing changes eight things about how Spec Kit behaves. Each is deliberate.
 | The feature directory gains a `tests/` folder, which holds the checklist and the evidence | Verification material about a feature lives together, apart from `checklists/`, which Spec Kit's own scan reads and which would hold up implementation on unchecked boxes. It is not where the project's executable tests live |
 | New features keep their evidence in `tests/tdd-evidence.md`; a feature with evidence at the top of its directory keeps it there | Existing evidence is never moved. A feature with it in both places is refused with exit 2 and nothing is written |
 | The edit that would remove `## Verification Plan` or `### Behaviour checklist` from a `plan.md` that holds it is refused through the agent's edit tools | Those two headings switch the checks on; removing them would silently take the feature out of the process |
+| The implement stage ends by having a fresh agent review the tests against the specification, and the feature directory gains `tests/spec-alignment.md` | No check judges what a test asserts. It costs one more agent per finished feature. See [Spec alignment review](#spec-alignment-review) |
 
 A feature whose `plan.md` was written before installation has no Verification Plan and is
 not under the process. The tasks, analyze and implement stages say so at their start and in
@@ -94,7 +97,7 @@ and keep its evidence where it is. Running `/speckit-plan` again adds the checkl
 | `/speckit-plan` | The Verification Plan: commands from the project's own tooling, obligations derived from requirements, acceptance scenarios, edge cases and design constraints, exemptions with reasons. Then the behaviour checklist, `tests/behaviour-checklist.md`, one item per behaviour. Material ambiguity is put to the developer | `plan` (covers the checklist) |
 | `/speckit-tasks` | Every task labelled; a test task ahead of each behaviour task; each test task traces to a behaviour item | `tasks` |
 | `/speckit-analyze` | The findings of both checks, including those of the checklist, in the analysis report. Nothing is modified | `plan`, `tasks` |
-| `/speckit-implement` | A baseline, refused while the checklist fails, then Red, Green, Refactor per task through `run`, failures classified, exceptions and decisions recorded, a broad checkpoint per phase, the gate before each task is marked complete, any change to a fixed behaviour item recorded, and a final report of what is and is not verified, items included | `run`, `gate` |
+| `/speckit-implement` | A baseline, refused while the checklist fails, then Red, Green, Refactor per task through `run`, failures classified, exceptions and decisions recorded, a broad checkpoint per phase, the gate before each task is marked complete, any change to a fixed behaviour item recorded, and a final report of what is and is not verified, items included. When every task is complete, the [spec alignment review](#spec-alignment-review) | `run`, `gate`, `alignment` |
 
 The agent's instructions are in
 [`templates/tdd-process-rules.md`](templates/tdd-process-rules.md). The checks are
@@ -150,6 +153,45 @@ checklist holds every task (G11). `compliance` reports both (C8).
 **Where the evidence is.** `tests/tdd-evidence.md` for a feature planned with the
 checklist, and `tdd-evidence.md` at the top of the feature directory for a feature whose
 evidence was started with 0.1.0. A feature never holds both.
+
+## Spec alignment review
+
+The checks compare ids, links, quotes and test runs. None of them judges what a test
+asserts, so a test can be far weaker than its acceptance scenario and pass every gate. The
+review answers that question without your having to read the checklist or the tests.
+
+**When and by whom.** `/speckit-implement` runs it once every task is marked complete,
+before its final report. A fresh agent that wrote neither the code nor the tests is given
+the feature directory and
+[the review instructions](templates/spec-alignment-review.md), and no account of the
+build. Where no agent can be started, it is done inline and says it was not independent.
+
+**How it judges.** The reviewer reads `spec.md` first, with the original request on its
+Input line and any clarifications, and writes down the outcomes each item requires. Only
+then does it read the checklist, plan, evidence and tests. Each item is judged against the
+specification, not the checklist:
+
+| Verdict | Meaning |
+|---------|---------|
+| Missing | No test checks it |
+| Weakened | A test asserts only part, something looser, or mocks the behaviour under test |
+| Not testable | Manual, deferred or exempt, with the reason |
+| Covered | A test asserts every required outcome |
+
+**What you get.** The summary and the table, worst first, in the final report, each verdict
+citing a file and line and saying what is not asserted. The full report is
+`tests/spec-alignment.md` in the feature directory, which also lists behaviour the tests
+expect that the specification never asked for, and drift between your request, the
+specification and the checklist.
+
+**What is checked.** `tdd_check.py alignment` fails when a scenario, edge case or success
+criterion has no verdict or two, when a row cites a line that does not exist, and when a
+row is otherwise malformed. `alignment --list` prints the items.
+
+**What it does not do.** It blocks nothing, changes no code, test or specification, and
+asks before fixing anything. See the example run
+[`examples/runs/spec-alignment/`](examples/runs/spec-alignment/), where every gate passes
+and the review finds that nothing reads the program's output.
 
 ## Compared with spec-kit-bdd
 
@@ -249,7 +291,7 @@ The behaviour checklist adds these. They are numbered as in
 
 ## Known limits
 
-These are limits of the first release. None is presented as covered.
+None of these is presented as covered.
 
 - **Shell edits bypass the hard stop.** The event guards the agent's Edit, Write and
   MultiEdit tools. An edit to `tasks.md` made through a shell command is not seen at the
@@ -265,6 +307,18 @@ These are limits of the first release. None is presented as covered.
   quotes. They do not decide whether an item keeps its scenario's wording as closely as it
   could, states every outcome and none weaker, or adds a behaviour the specification does
   not state.
+- **The alignment review is a model's judgement.** A verdict can be wrong either way, and
+  two runs can differ. `alignment` checks that every item has a verdict and that each row
+  cites real lines, not that the verdict or the citation is the right one.
+- **That the reviewer was independent is the agent's own statement.** No check can see
+  whether a fresh agent was started, or what it was told.
+- **Functional requirements get no verdict of their own.** The review judges acceptance
+  scenarios, edge cases and success criteria. A requirement that none of them exercises is
+  not judged, though `plan` still requires it to have an obligation or an exemption.
+- **The review runs only for a finished feature under the process.** It is not run while a
+  task is incomplete, nor for a plan with no Verification Plan, and nothing makes the agent
+  run it: no gate reads the report. An edge case with no `EC-` label is named by its
+  position, so its name changes when the list is reordered.
 - **B5 sees only fixed token shapes.** It flags paths and code-shaped identifiers (names
   with an underscore, a call such as `name()`, lower camel case, or text in backticks)
   that the specification does not use and the plan or task list does. Other
