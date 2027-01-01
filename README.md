@@ -29,13 +29,11 @@ text in its output.
 
 ## Install
 
-Install the extension first, then the preset, from the published `v0.3.0` release archive.
-The [spec alignment review](#spec-alignment-review) is in 0.4.0, which is not yet released,
-so this archive does not hold it:
+Install the extension first, then the preset, from the published `v0.4.0` release archive:
 
 ```bash
-specify extension add integrated-tdd --from https://github.com/leejsinclair/speckit-tdd-integrated/archive/refs/tags/v0.3.0.zip
-specify preset add integrated-tdd --from https://github.com/leejsinclair/speckit-tdd-integrated/archive/refs/tags/v0.3.0.zip
+specify extension add integrated-tdd --from https://github.com/leejsinclair/speckit-tdd-integrated/archive/refs/tags/v0.4.0.zip
+specify preset add integrated-tdd --from https://github.com/leejsinclair/speckit-tdd-integrated/archive/refs/tags/v0.4.0.zip
 ```
 
 Spec Kit may show an **Untrusted Source** warning because `--from` bypasses its trusted
@@ -362,14 +360,14 @@ None of these is presented as covered.
 
 ## Releasing
 
-Both manifests declare the version; the tag must match (`v0.3.0` for `0.3.0`). Pushing a tag
+Both manifests declare the version; the tag must match (`v0.4.0` for `0.4.0`). Pushing a tag
 runs `.github/workflows/release.yml`, which builds the zip and attaches it to a GitHub
 release. After committing the version, changelog and install URL updates to `main`, publish
 the tag explicitly:
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 Wait for the release workflow to finish, then check that both install commands above can
@@ -377,7 +375,7 @@ download the archive. Do not advertise a new install URL before its tag is publi
 The same zip can be built locally from any tag, local or on GitHub:
 
 ```bash
-tools/release-zip.sh v0.3.0        # writes dist/speckit-tdd-integrated-0.3.0.zip
+tools/release-zip.sh v0.4.0        # writes dist/speckit-tdd-integrated-0.4.0.zip
 ```
 
 The script refuses a tag whose manifests declare another version. The zip holds only the
