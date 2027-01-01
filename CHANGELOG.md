@@ -25,6 +25,12 @@ Added
 The review blocks nothing, changes no code, test or specification, and asks before anything
 is fixed. Gates and `compliance` are unchanged.
 
+Changed
+
+- The checks read `spec.md` with HTML comments removed. Before, a comment between acceptance
+  scenarios dropped the later ones, which then needed no coverage, and an id inside a comment
+  was counted. A plan that passed can now report a scenario that has no obligation.
+
 Upgrade: remove and add both packages again. A completed feature gets a review the next
 time `/speckit-implement` is run on it.
 

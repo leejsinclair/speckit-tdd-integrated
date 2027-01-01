@@ -342,7 +342,7 @@ def parse_spec(text):
     story = None
     in_scenarios = False
     count = 0
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(visible_text(text).splitlines(), 1):
         for ident in DEFINED_ID.findall(line):
             lines_of.setdefault(ident, number)
             (fr_ids if ident.startswith("FR-") else sc_ids).append(ident)
@@ -3362,11 +3362,13 @@ HIDDEN_OR_CODE = re.compile(
 )
 
 
-def visible_text(text):
-    """The text with comments and fenced blocks blanked, its line numbers unchanged."""
+def visible_text(text, fences=False):
+    """The text with comments, and with ``fences`` fenced blocks too, blanked. Line numbers are unchanged."""
 
     def blank(found):
-        return found.group() if found.group("span") else "\n" * found.group().count("\n")
+        if found.group("span") or (found.group("fence") and not fences):
+            return found.group()
+        return "\n" * found.group().count("\n")
 
     return HIDDEN_OR_CODE.sub(blank, text)
 
@@ -3525,8 +3527,8 @@ def check_alignment(items, text, root, feature_dir):
 
 
 def cmd_alignment(args, root, feature_dir):
-    # Comments and examples are blanked for this check only. The gates read spec.md as before.
-    items = reviewed_items(parse_spec(visible_text(require_text(feature_dir, SPEC_FILE))))
+    # Fenced examples are blanked too, for this check only: the gates blank comments alone.
+    items = reviewed_items(parse_spec(visible_text(require_text(feature_dir, SPEC_FILE), fences=True)))
     if args.list:
         lines = [f"Items: {len(items)}"] + [f"{item.id} {SPEC_FILE}:{item.line}: {item.text}" for item in items]
         listing = [{"id": item.id, "line": item.line, "text": item.text} for item in items]
