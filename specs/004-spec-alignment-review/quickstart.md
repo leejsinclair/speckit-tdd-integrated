@@ -21,4 +21,21 @@ Weakened, the empty file Missing, `--help` under Added behaviour, only
 
 ## Results
 
-Not yet run.
+2027-01-01, Spec Kit 1.5.1, Claude Code with `claude -p --model sonnet`, both packages
+installed from `git archive` of the working branch into a new project.
+
+- **Installation**: the composed implement command held "Spec alignment review" and the
+  instructions were installed.
+- **Acceptance (SC-001, SC-004)**: `/speckit-implement` with one task left. The agent started
+  one fresh agent, giving it the feature directory, the instructions path and the repository
+  root only. It wrote the outcomes before it opened a test. US1-AS1 and US1-AS3 Weakened,
+  US1-AS2 Missing, `--help` under Added behaviour; SC-001, which the example also holds,
+  Missing. The final report showed the summary and table and asked before any fix. The
+  reviewer wrote only the report. `alignment` passed. The result is committed as
+  `examples/runs/spec-alignment/`.
+- **Inline fallback**: the same project with the agent tools disallowed. Same four verdicts,
+  `Reviewer: inline, not independent`, and the final report said so.
+- **Removal**: both packages removed; the section left the implement command and the report
+  stayed in the feature directory.
+- **Not exercised**: any agent other than Claude Code; a feature with Not testable items;
+  the retry after a failing `alignment`.

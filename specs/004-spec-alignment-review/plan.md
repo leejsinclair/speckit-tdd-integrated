@@ -73,3 +73,17 @@ examples/stories/10-tests-weaker-than-the-spec.md  new
 | A new document, `tests/spec-alignment.md` (Principle I) | The developer asked for the full report to be saved | The evidence document is written only by the script from real runs; a model's opinion does not belong in it |
 
 Both were asked for by name in the feature request of 2027-01-01 (Lee Sinclair).
+
+## As built (T013)
+
+Re-read against what was built on 2027-01-01.
+
+- **Principle I.** The one subcommand and the one document recorded above. No command.
+- **Principle III.** As planned. The retry after a failing report was not exercised.
+- **Principle IV.** Script, wording and example tests each have a failing commit before the
+  change. Two existing assertions changed, both inventory facts the request changes: the
+  extension's file count (4 to 5) and the manifest version (0.3.0 to 0.4.0).
+- **Principle VI.** Existing subcommands are unchanged; the suite passes, compatibility
+  tests included.
+- **Not done.** The `after_specify` comprehension checkpoint was not run: it is a quiz for
+  the developer and this work ran without one. `ruff format` was applied to the script only.

@@ -25,7 +25,9 @@ answer a question or approval request as a developer would:
 /speckit-implement
 ```
 
-Do this for every story in one project, and for stories 01, 05 and 07 in each of two more
+Story 10 is driven from its own setup and is not part of this count.
+
+Do this for stories 01 to 09 in one project, and for stories 01, 05 and 07 in each of two more
 projects that differ in language and test framework. That is 14 runs, of which story 08
 stops after the plan stage. Keep each project's
 lint and CI configuration in place, and run its own quality commands before the first

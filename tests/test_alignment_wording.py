@@ -135,7 +135,8 @@ class ExampleTest(unittest.TestCase):
     def test_the_report_passes_and_holds_the_expected_verdicts(self):
         result = run_check(["alignment"], EXAMPLE)
         self.assertEqual(result.code, 0, result.out + result.err)
-        report = read_repo("examples", "runs", "spec-alignment", "specs", "001-word-count", "tests", "spec-alignment.md")
+        feature = os.path.join(EXAMPLE, "specs", "001-word-count")
+        report = read_repo(feature, "tests", "spec-alignment.md")
         for row in ("| US1-AS1 | Weakened |", "| US1-AS2 | Missing |", "| US1-AS3 | Weakened |"):
             self.assertIn(row, report)
         self.assertIn("--help", report.split("## Added behaviour")[1].split("## Drift")[0])

@@ -2,6 +2,32 @@
 
 All notable changes to this project are recorded here. Versions follow semantic versioning.
 
+## Unreleased
+
+### 0.4.0
+
+A spec alignment review when a feature is completed: do the tests assert what the
+specification asks for?
+
+Added
+
+- The implement stage, once every task is complete, has a fresh agent review the tests
+  against `spec.md` and write `tests/spec-alignment.md`: a verdict (Covered, Weakened,
+  Missing or Not testable) for each acceptance scenario, edge case and success criterion,
+  the behaviour the tests add and the drift from the original request. Its summary and
+  table are shown in the final report. No command is added.
+- `tdd_check.py alignment`, which checks that no item is left without a verdict and that
+  each row is well formed (rules A0 to A7), and `alignment --list`.
+- The extension template `spec-alignment-review`, the reviewer's instructions.
+- Example `examples/runs/spec-alignment/` and story
+  `examples/stories/10-tests-weaker-than-the-spec.md`.
+
+The review blocks nothing, changes no code, test or specification, and asks before anything
+is fixed. Gates and `compliance` are unchanged.
+
+Upgrade: remove and add both packages again. A completed feature gets a review the next
+time `/speckit-implement` is run on it.
+
 ## Releases
 
 ### 0.3.0
