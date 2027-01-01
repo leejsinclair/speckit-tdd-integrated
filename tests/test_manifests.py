@@ -65,7 +65,7 @@ class ExtensionManifestTests(unittest.TestCase):
 
     def test_every_extension_file_exists(self):
         entries = file_entries(read_repo("extension.yml"))
-        self.assertEqual(len(entries), 4)
+        self.assertEqual(len(entries), 5)
         for entry in entries:
             self.assertTrue(os.path.isfile(repo_path(entry)), "missing file: " + entry)
 

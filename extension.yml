@@ -28,6 +28,9 @@ provides:
     - name: "behaviour-checklist-template"
       file: "templates/behaviour-checklist-template.md"
       description: "Starting content of a feature's tests/behaviour-checklist.md"
+    - name: "spec-alignment-review"
+      file: "templates/spec-alignment-review.md"
+      description: "Instructions for the agent that reviews a finished feature's tests against its specification"
   scripts:
     - name: "tdd-check"
       file: "scripts/python/tdd_check.py"

@@ -258,6 +258,28 @@ Follow "When verification is not possible" in the process rules. In this stage:
    Never record a result for a check nobody has done, and never invent a name. An open or
    failed manual check does not hold a task back; report it.
 
+### Spec alignment review
+
+When `gate --all` has passed and every task in `tasks.md` is marked `[X]`, have the feature
+reviewed before you report. Follow "Spec alignment review" in the process rules.
+
+1. **Start a fresh agent** and give it two things and nothing about the build: the feature
+   directory, and the instruction to follow
+   `.specify/extensions/integrated-tdd/templates/spec-alignment-review.md`. Do not
+   summarise the work, the tests or your own view of them.
+2. **If no agent can be started**, follow those instructions yourself and record the
+   reviewer as `inline, not independent`.
+3. **Check the report**:
+
+   ```bash
+   python3 .specify/extensions/integrated-tdd/scripts/python/tdd_check.py alignment
+   ```
+
+   If it fails, give the findings to the reviewer to complete the report, once. Do not
+   write or change a verdict yourself. If it still fails, report the review as incomplete.
+
+The review holds no task back and changes no code, test or specification.
+
 ### End-of-stage report
 
 After `gate --all`, print the review view and report from it:
@@ -286,6 +308,13 @@ In the Completion Report, in addition to what the core command asks for:
   already requires.
 - Point the reviewer to the evidence document at its resolved location: `tests/tdd-evidence.md`,
   or `tdd-evidence.md` where the feature keeps it at the top of the feature directory.
+
+- **Spec alignment.** Show the `## Summary` and `## Verdicts` sections of
+  `tests/spec-alignment.md` as written, the table worst first, and point to the file for the
+  added behaviour and drift. Say when the reviewer was not independent. When `alignment`
+  fails, say the review is incomplete and quote its findings. When a task is incomplete, say
+  the review was not run, and that any earlier report is out of date. Ask the developer
+  before fixing anything the review reports.
 
 Do not describe the stage as complete while `gate --all` exits non-zero or while an
 obligation is planned or in progress: say what remains.

@@ -499,6 +499,31 @@ The view is printed on demand by:
 python3 .specify/extensions/integrated-tdd/scripts/python/tdd_check.py status
 ```
 
+## Spec alignment review
+
+The checks compare ids, links, quotes and test runs. None judges what a test asserts, so a
+test can be far weaker than its scenario and pass them all. The review does that.
+
+**When.** At the end of implementation, when every task of the feature is marked complete
+and before the final report. While a task is incomplete it is not run, and the final report
+says so. No command is added.
+
+**Who.** A fresh agent that wrote neither the code nor the tests. Give it the feature
+directory and the review instructions,
+`.specify/extensions/integrated-tdd/templates/spec-alignment-review.md`, and not an account
+of the build. Where no agent can be started, follow the instructions inline and record the
+review as `inline, not independent`.
+
+**What it gives.** `tests/spec-alignment.md` in the feature directory: a verdict for each
+acceptance scenario, edge case and success criterion, judged against the specification, with
+the behaviour added and the drift between request, specification and checklist.
+`tdd_check.py alignment` checks that no item is left without a verdict and that each row is
+well formed. It cannot check that a verdict is right.
+
+**What it does not do.** A verdict is a model's judgement. It does not block completion, it
+is not read by `gate` or `compliance`, and it changes no code, test or specification. Show
+it, and ask the developer before fixing anything it reports.
+
 ## Fitting the project
 
 The process uses what the project already has and leaves its other controls alone.
