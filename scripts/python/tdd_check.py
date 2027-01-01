@@ -3346,14 +3346,16 @@ REVIEWERS = ("independent agent", "inline, not independent")
 REVIEWER_LINE = re.compile(r"^\*\*Reviewer\*\*:\s*(.*?)\s*$", re.MULTILINE)
 EDGE_HEADING = re.compile(r"^(#{2,4})\s+Edge Cases\b")
 HEADING_LEVEL = re.compile(r"^(#+)\s")
-LIST_ITEM = re.compile(r"^(?:[-*+]|\d+\.)\s+")
+LIST_ITEM = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 EDGE_LABEL = re.compile(r"^\*{0,2}(EC-\w+)")
 QUOTED_CITATION = re.compile(r"`([^`:,;]+):(\d+)(?:-(\d+))?`|`([^`:,;]+)`:(\d+)(?:-(\d+))?")
 CITATION = re.compile(r"([^\s,;`|]+):(\d+)(?:-(\d+))?")
 # Fenced blocks and code spans are matched too, so that a comment opener inside one is not read
 # as a comment. Whichever starts first wins.
 HIDDEN_OR_CODE = re.compile(
-    r"(?P<fence>^[ \t]*(?P<mark>```+|~~~+).*?(?:^[ \t]*(?P=mark)[ \t]*$|\Z))"
+    # A fence closes on its own character, at least as long, with nothing after it.
+    r"(?P<fence>^[ \t]*(?P<mark>(?P<char>[`~])(?P=char){2,})(?:(?<=`)[^`\n]*|(?<=~)[^\n]*)$"
+    r".*?(?:^[ \t]*(?P=mark)(?P=char)*[ \t]*$|\Z))"
     r"|(?P<span>(?P<ticks>`+)(?:(?!\n[ \t]*\n).)+?(?P=ticks))"
     r"|(?P<comment><!--.*?-->)",
     re.DOTALL | re.MULTILINE,
@@ -3372,14 +3374,14 @@ def visible_text(text):
 def edge_case_blocks(text):
     """The top-level list items and paragraphs under Edge Cases, in order.
 
-    Each is ``[line number, first line, last line, is a list item]``. Nested items and
+    ``text`` is the visible text. Each is ``[line number, first line, last line, is a list item]``. Nested items and
     continuation lines belong to the block above them. A deeper heading stays in the section.
     """
     blocks = []
     level = 0  # of the Edge Cases heading, while inside its section
     content = None  # column where the current list item's text starts
     previous_blank = True
-    for number, line in enumerate(visible_text(text).splitlines(), 1):
+    for number, line in enumerate(text.splitlines(), 1):
         heading = HEADING_LEVEL.match(line)
         if heading:
             opening = EDGE_HEADING.match(line)
@@ -3523,7 +3525,8 @@ def check_alignment(items, text, root, feature_dir):
 
 
 def cmd_alignment(args, root, feature_dir):
-    items = reviewed_items(parse_spec(require_text(feature_dir, SPEC_FILE)))
+    # Comments and examples are blanked for this check only. The gates read spec.md as before.
+    items = reviewed_items(parse_spec(visible_text(require_text(feature_dir, SPEC_FILE))))
     if args.list:
         lines = [f"Items: {len(items)}"] + [f"{item.id} {SPEC_FILE}:{item.line}: {item.text}" for item in items]
         listing = [{"id": item.id, "line": item.line, "text": item.text} for item in items]
