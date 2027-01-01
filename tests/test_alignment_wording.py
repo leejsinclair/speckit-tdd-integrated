@@ -69,6 +69,9 @@ class InstructionsTest(unittest.TestCase):
         for name in AGENT_NAMES:
             self.assertNotIn(name, text)
 
+    def test_a_path_with_spaces_is_cited_in_backticks(self):
+        self.assertIn("a path that holds spaces in backticks", flat(read_repo(INSTRUCTIONS)))
+
     def test_the_manifest_ships_it(self):
         self.assertIn('file: "templates/spec-alignment-review.md"', read_repo("extension.yml"))
 
@@ -109,6 +112,12 @@ class WrapperTest(unittest.TestCase):
             "once",
         ):
             self.assertIn(phrase, text)
+
+    def test_an_earlier_report_is_never_shown_as_this_run(self):
+        step = section(self.text, "### Spec alignment review")
+        self.assertIn("Remove any earlier `tests/spec-alignment.md`", step)
+        self.assertLess(step.index("Remove any earlier"), step.index("Start a fresh agent"))
+        self.assertIn("not run for any reason", section(self.text, "### End-of-stage report"))
 
     def test_the_final_report_shows_it_and_asks_before_any_fix(self):
         text = section(self.text, "### End-of-stage report")

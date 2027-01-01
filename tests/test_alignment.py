@@ -115,6 +115,61 @@ class ListTest(AlignmentCase):
         )
 
 
+class LayoutTest(AlignmentCase):
+    """Layouts of spec.md in which an item must not be dropped (PR 3 review)."""
+
+    def listed(self, spec):
+        result = self.align(self.project(spec=spec), "--list")
+        self.assertEqual(result.code, 0, result.err)
+        return [line.split(": ", 1) for line in result.out.splitlines()[1:]]
+
+    def texts(self, spec):
+        return [text for _ident, text in self.listed(spec)]
+
+    def test_subheadings_stay_inside_the_section(self):
+        spec = "## Edge Cases\n\n#### Input\n\n- a\n\n### Errors\n\n- b\n\n## Other\n\n- not one\n"
+        self.assertEqual(self.texts(spec), ["a", "b"])
+
+    def test_paragraphs_and_list_items_are_both_kept(self):
+        spec = "### Edge Cases\n\n**EC-01**: x\n\n**EC-02**: y\n\n- z\n\nA last one.\n"
+        self.assertEqual(self.texts(spec), ["**EC-01**: x", "**EC-02**: y", "z", "A last one."])
+
+    def test_a_lead_in_to_a_list_is_not_an_item(self):
+        spec = "### Edge Cases\n\nThe counter also handles\nthe following:\n\n- a\n\n  More about a.\n"
+        self.assertEqual(self.texts(spec), ["a"])
+
+    def test_an_indented_list_has_one_item_per_marker(self):
+        spec = "### Edge Cases\n\n  - a\n    - part of a\n  - b\n"
+        self.assertEqual(self.texts(spec), ["a", "b"])
+
+    def test_a_comment_opener_in_code_hides_nothing(self):
+        spec = "### Edge Cases\n\n- a `<!--` file\n- b\n\n```text\n<!--\n```\n\n- c\n\n<!-- - no -->\n- d -->\n"
+        self.assertEqual(self.texts(spec), ["a `<!--` file", "b", "c", "d -->"])
+
+    def test_a_criterion_is_listed_where_it_is_defined(self):
+        spec = "## Clarifications\n\n- This changes **SC-001**.\n\n## Success Criteria\n\n- **SC-001**: Right.\n"
+        self.assertEqual(self.listed(spec), [["SC-001 spec.md:7", "**SC-001**: Right."]])
+
+
+class CitationTest(AlignmentCase):
+    def test_paths_with_brackets_parentheses_and_spaces(self):
+        root = self.project()
+        for parts in (["app", "[id]", "page.test.ts"], ["app", "(shop)", "a.ts"], ["my tests", "a.py"]):
+            write(root, parts, TESTS)
+        for cell in (
+            "app/[id]/page.test.ts:3",
+            "app/(shop)/a.ts:2",
+            "`my tests/a.py:1-2`",
+            "`my tests/a.py`:3",
+            "(tests/test_count.py:1)",
+            "`tests/test_count.py:1`, `spec.md:2`",
+        ):
+            rows = GOOD_ROWS[:4] + [f"| SC-001 | Covered | {cell} | |"]
+            write(root, [FEATURE_REL, "tests", "spec-alignment.md"], report(rows))
+            result = self.align(root)
+            self.assertEqual(result.code, 0, cell + "\n" + result.out)
+
+
 class CheckTest(AlignmentCase):
     def test_a_complete_report_passes_and_counts(self):
         root = self.project(text=report())
