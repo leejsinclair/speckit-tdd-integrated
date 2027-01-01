@@ -2,9 +2,11 @@
 
 All notable changes to this project are recorded here. Versions follow semantic versioning.
 
-## Unreleased
+## Releases
 
 ### 0.4.0
+
+Released 2027-01-01.
 
 A spec alignment review when a feature is completed: do the tests assert what the
 specification asks for?
@@ -33,8 +35,6 @@ Changed
 
 Upgrade: remove and add both packages again. A completed feature gets a review the next
 time `/speckit-implement` is run on it.
-
-## Releases
 
 ### 0.3.0
 

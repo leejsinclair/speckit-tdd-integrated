@@ -794,15 +794,16 @@ class WhenVerificationIsNotPossibleTests(unittest.TestCase):
 
 
 class ReleaseVersionTests(unittest.TestCase):
-    """The release is 0.3.0 and the documents that name the version agree (T033)."""
+    """The release is 0.4.0 and the documents that name the version agree (T033)."""
 
     def test_both_manifests_are_version_0_4_0(self):
         for name in ("extension.yml", "preset.yml"):
             self.assertEqual(version_of(read_repo(name)), "0.4.0", name)
 
-    def test_the_readme_names_the_0_3_0_tag_and_no_other(self):
+    def test_the_readme_names_the_0_4_0_tag_and_no_other(self):
         text = read_repo("README.md")
-        self.assertIn("v0.3.0", text)
+        self.assertIn("v0.4.0", text)
+        self.assertNotIn("v0.3.0", text)
         self.assertNotIn("v0.2.0", text)
 
     def test_the_changelog_has_a_0_3_0_entry(self):
