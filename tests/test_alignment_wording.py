@@ -6,6 +6,7 @@ The review is carried out by an agent from these texts, so the tests fix what th
 import os
 import unittest
 
+from support import REPO, run_check
 from test_manifests import AGENT_NAMES, RULES_FILE, read_repo
 
 INSTRUCTIONS = os.path.join("templates", "spec-alignment-review.md")
@@ -119,6 +120,39 @@ class WrapperTest(unittest.TestCase):
             "Ask the developer before fixing",
         ):
             self.assertIn(phrase, text)
+
+
+EXAMPLE = os.path.join(REPO, "examples", "runs", "spec-alignment")
+
+
+class ExampleTest(unittest.TestCase):
+    """The word counter: every existing check passes, and the review finds the weak tests."""
+
+    def test_the_gate_passes_the_weak_tests(self):
+        result = run_check(["gate", "--all"], EXAMPLE)
+        self.assertEqual(result.code, 0, result.out + result.err)
+
+    def test_the_report_passes_and_holds_the_expected_verdicts(self):
+        result = run_check(["alignment"], EXAMPLE)
+        self.assertEqual(result.code, 0, result.out + result.err)
+        report = read_repo("examples", "runs", "spec-alignment", "specs", "001-word-count", "tests", "spec-alignment.md")
+        for row in ("| US1-AS1 | Weakened |", "| US1-AS2 | Missing |", "| US1-AS3 | Weakened |"):
+            self.assertIn(row, report)
+        self.assertIn("--help", report.split("## Added behaviour")[1].split("## Drift")[0])
+
+
+class DocumentsTest(unittest.TestCase):
+    def test_the_readme_describes_the_review_and_its_limits(self):
+        text = read_repo("README.md")
+        self.assertIn("\n## Spec alignment review\n", text)
+        limits = section(text, "## Known limits")
+        for phrase in ("model's judgement", "cites real lines", "independent", "Functional requirements"):
+            self.assertIn(phrase, limits)
+
+    def test_the_changelog_the_examples_and_the_story(self):
+        self.assertIn("### 0.4.0", read_repo("CHANGELOG.md"))
+        self.assertIn("spec-alignment/", read_repo("examples", "runs", "README.md"))
+        self.assertIn("spec-alignment.md", read_repo("examples", "stories", "10-tests-weaker-than-the-spec.md"))
 
 
 if __name__ == "__main__":
